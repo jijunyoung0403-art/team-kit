@@ -1,0 +1,7 @@
+{
+  "name": "team-kit",
+  "version": "0.1.0",
+  "description": "작업을 Claude, Codex, Antigravity에 나눠 맡기고 검증해 통합합니다. (Windows)",
+  "author": { "name": "team-kit" },
+  "license": "MIT"
+}

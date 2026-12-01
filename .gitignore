@@ -1,0 +1,6 @@
+received/
+report*.md
+team-kit-feedback-*.json
+.env*
+node_modules/
+*.log

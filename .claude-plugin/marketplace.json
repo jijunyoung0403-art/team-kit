@@ -1,0 +1,12 @@
+{
+  "name": "team-kit",
+  "owner": { "name": "team-kit" },
+  "metadata": { "description": "Claude Code, Codex, Antigravity 협업 키트 (Windows)" },
+  "plugins": [
+    {
+      "name": "team-kit",
+      "description": "작업을 Claude, Codex, Antigravity에 나눠 맡기고 검증해 통합합니다.",
+      "source": "./plugins/team-kit"
+    }
+  ]
+}

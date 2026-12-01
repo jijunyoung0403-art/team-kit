@@ -1,0 +1,20 @@
+name: 오류 신고
+description: 설치나 실행이 안 될 때
+body:
+  - type: markdown
+    attributes:
+      value: "**이 글은 모두에게 공개될 수 있습니다.** 이름, 이메일, 파일 경로, 코드, 지시문, 키, 내보낸 피드백 파일을 올리지 마세요."
+  - type: input
+    id: version
+    attributes: { label: 키트 버전, placeholder: 0.1.0 }
+    validations: { required: true }
+  - type: dropdown
+    id: area
+    attributes:
+      label: 어디에서 문제가 생겼나요?
+      options: [설치, doctor, Codex 실행, Antigravity 실행, 결과 반영, 피드백 기록, 기타]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: 한 일과 결과, placeholder: 개인정보를 빼고 적어 주세요. }
+    validations: { required: true }
