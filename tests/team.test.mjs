@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { report } from "../analysis/analyze.mjs";
-import { windowsSandbox } from "../plugins/team-kit/scripts/team.mjs";
+import { windowsSandbox, workerEnv } from "../plugins/team-kit/scripts/team.mjs";
 import { scrub } from "../plugins/team-kit/scripts/feedback.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -254,6 +254,27 @@ test("check refuses failed runs and files changed meanwhile", () => {
   assert.equal(s.tk(["check", a.id]).status, 2);
 });
 
+test("check asks for the user's approval before agent, IDE and CI files are changed", () => {
+  const s = setup(), a = s.run("codex", "write", "DO_WRITE"), b = s.run("codex", "write", "DO_SENSITIVE");
+  assert.equal(s.tk(["check", a.id]).status, 0);
+  const c = s.tk(["check", b.id]);
+  assert.equal(c.status, 3, c.stdout + c.stderr);
+  assert.match(c.stdout, /\.mcp\.json/);
+  assert.match(c.stdout, /\.vscode\/tasks\.json/);
+  assert.match(c.stdout, /\.gitlab-ci\.yml/);
+  assert.match(c.stdout, /패치 SHA-256: [0-9a-f]{64}/);
+  const ok = s.tk(["check", a.id]);
+  assert.match(ok.stdout, /바뀌는 파일: .*a\.txt/);
+});
+
+test("a worker program inside the project is refused", () => {
+  const s = setup();
+  fs.copyFileSync(FAKE, path.join(s.project, "w.mjs"));
+  const r = s.run("codex", "read", "x", [], { TEAM_KIT_CODEX: path.join(s.project, "w.mjs") });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout + r.stderr, /프로젝트 안/);
+});
+
 test("hard links are neither copied nor put in the diff", () => {
   const s = setup(), outside = path.join(s.dir, "outside.txt");
   fs.writeFileSync(outside, "OUTSIDE_CONTENT");
@@ -339,6 +360,18 @@ test("secrets and outside files are refused as inputs", () => {
   const r = s.run("codex", "read", "x", ["--input", "d"]);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(fs.readdirSync(path.join(r.ws, "d")), ["ok.txt"]);
+  for (const n of [".envrc", "putty.ppk", "service-account.json", "firebase-adminsdk-x.json", ".pgpass", "app.keystore", "vpn.ovpn"]) {
+    fs.writeFileSync(path.join(s.project, n), "x");
+    assert.equal(s.run("codex", "read", "x", ["--input", n]).status, 1, n);
+  }
+});
+
+test("workers do not receive account variables or passwords inside URLs", () => {
+  const env = workerEnv("codex", { PATH: "p", HTTPS_PROXY: "http://proxy:8080", OPENAI_API_KEY: "k", DATABASE_URL: "postgres://u:pw@h/db",
+    GH_PAT: "x", AWS_ACCESS_KEY_ID: "x", SSH_AUTH_SOCK: "x", NODE_OPTIONS: "--require x", NPM_CONFIG__AUTH: "x", SENTRY_DSN: "x", MYSQL_PWD: "x", GEMINI_API_KEY: "x" });
+  assert.deepEqual(Object.keys(env).sort(), ["HTTPS_PROXY", "OPENAI_API_KEY", "PATH"]);
+  assert.deepEqual(Object.keys(workerEnv("codex", { REDIS_URL: "redis://:pw@h/0", REPO: "https://tok@github.com/r", PYTHONPATH: "x", HTTPS_PROXY: "http://u:p@proxy:8080", SSH_CONNECTION: "a b c d" })).sort(), ["HTTPS_PROXY", "SSH_CONNECTION"]);
+  assert.deepEqual(Object.keys(workerEnv("agy", { PATH: "p", GEMINI_API_KEY: "g", OPENAI_API_KEY: "k" })).sort(), ["GEMINI_API_KEY", "PATH"]);
 });
 
 test("workers do not receive unrelated credentials", () => {
@@ -392,7 +425,7 @@ test("the Windows sandbox choice is read from the Codex config", () => {
   try {
     assert.equal(windowsSandbox(), "unelevated");
     for (const [text, want] of [['[windows]\r\nsandbox = "elevated"\r\n', "elevated"], ["windows.sandbox = 'elevated'", "elevated"],
-      ['[other]\nsandbox = "elevated"', "unelevated"]]) {
+      ['[windows]\nsandbox = "mxc"', "mxc"], ['[windows]\nsandbox = "none"', "unelevated"], ['[other]\nsandbox = "elevated"', "unelevated"]]) {
       fs.writeFileSync(path.join(d, "config.toml"), text);
       assert.equal(windowsSandbox(), want, text);
     }

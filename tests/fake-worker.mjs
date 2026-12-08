@@ -14,6 +14,12 @@ if (has("DO_WRITE")) {
   fs.writeFileSync("output/new.txt", "x\n");
   fs.appendFileSync("a.txt", "more\r\n");
 }
+if (has("DO_SENSITIVE")) {
+  fs.writeFileSync(".mcp.json", "{}\n");
+  fs.mkdirSync(".vscode", { recursive: true });
+  fs.writeFileSync(".vscode/tasks.json", "{}\n");
+  fs.writeFileSync(".gitlab-ci.yml", "x: 1\n");
+}
 if (has("DO_IMAGE")) { fs.mkdirSync("output", { recursive: true }); fs.writeFileSync("output/i.png", "png"); }
 if (has("DO_IGNORED")) fs.writeFileSync("skip.ign", "x");
 const sandbox = has("DO_BADBOX") ? "danger-full-access" : a[a.indexOf("-s") + 1];
